@@ -635,34 +635,52 @@
 }
         }
         // Backend CRUD Operations
-        async function sendBackendAction(payload) {
-            statusBox.textContent = "Syncing with Google Sheets...";
-            payload.pin = userPin;
-            try {
-                const res = await fetch(APPS_SCRIPT_URL, {
-                    method: "POST",
-                    body: JSON.stringify(payload)
+        
+       async function sendBackendAction(payload) {
+    statusBox.textContent = "Syncing with Google Sheets...";
+    payload.pin = userPin;
+    try {
+        const res = await fetch(APPS_SCRIPT_URL, {
+            method: "POST",
+            body: JSON.stringify(payload)
+        });
+        const result = await res.json();
+        if (result.status === "success") {
+            statusBox.textContent = `✅ ${result.message}`;
+
+            // Show a new entry right away instead of waiting for a re-download
+            if (payload.action === "add") {
+                allRows.push({
+                    rowNumber: null,
+                    date: payload.date,
+                    type: payload.type,
+                    category: payload.category,
+                    amount: Number(payload.amount)
                 });
-                const result = await res.json();
-                if (result.status === "success") {
-                    statusBox.textContent = `✅ ${result.message}`;
-                    await fetchAllData();
-                } else {
-                    statusBox.textContent = `❌ Error: ${result.message}`;
-                }
-            } catch (err) {
-                statusBox.textContent = "Sync failed. Check internet connection.";
-                console.error(err);
-            }
-        }
-        async function fetchAllData() {
-            const res = await fetch(`${APPS_SCRIPT_URL}?pin=${encodeURIComponent(userPin)}`);
-            const data = await res.json();
-            if (data.status === "success") {
-                allRows = data.rows || [];
                 applyFiltersAndRender();
             }
+            fetchAllData();   // no await: refreshes row numbers in the background
+        } else {
+            statusBox.textContent = `❌ Error: ${result.message}`;
         }
+    } catch (err) {
+        statusBox.textContent = "Sync failed. Check internet connection.";
+        console.error(err);
+    }
+}
+
+async function fetchAllData() {
+    try {
+        const res = await fetch(`${APPS_SCRIPT_URL}?pin=${encodeURIComponent(userPin)}`);
+        const data = await res.json();
+        if (data.status === "success") {
+            allRows = data.rows || [];
+            applyFiltersAndRender();
+        }
+    } catch (err) {
+        console.error(err);
+    }
+}
         // Date Normalizer (Fixes Month & Day Filter Bug)
         function normalizeDate(rawDate) {
     if (!rawDate) return "";
