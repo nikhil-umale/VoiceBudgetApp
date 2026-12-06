@@ -602,7 +602,8 @@
         async function processWithGemini(spokenText) {
             const apiKey = getGeminiKey();
             if (!apiKey) return;
-            const today = new Date().toISOString().split("T")[0];
+            const d = new Date();
+            const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
             const prompt = `Extract budgeting details from: "${spokenText}".Today's date is ${today}. Return ONLY valid JSON with exact keys: - "date": YYYY-MM-DD format - "type": strictly "Expense" or "Income" - "category": short title-case word (e.g. Food, Transport, Shopping, Bills, Health, Salary) - "amount": numeric value only;`;
             try {
     const response = await fetch(
