@@ -470,7 +470,8 @@
         // ================= CONFIGURATION =================
         // Paste your Google Apps Script Web App URL inside the quotes below:
         const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZ4yZUr5XC6sdc7QGuZncgu9uu95AaooPR9mtHYHjdTEqgxdAjT7ZnSWF6arRXrDbQug/exec";
-        const GEMINI_MODEL = "gemini-3.8-flash";
+        const GEMINI_MODEL = "gemini-3.5-flash-lite";
+        const THINKING_LEVEL = "minimal";   // if you go back to gemini-3.8-flash, use "low"
         // =================================================
 
         let userPin = sessionStorage.getItem("budget_pin") || "";
@@ -611,7 +612,9 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 contents: [{ parts: [{ text: prompt }] }],
-                generationConfig: { responseMimeType: "application/json" }
+                generationConfig: { responseMimeType: "application/json",
+                                    thinkingConfig: { thinkingLevel: THINKING_LEVEL }
+                                  }
             })
         }
     );
