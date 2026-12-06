@@ -216,7 +216,7 @@
 <script>
   // ================= CONFIGURATION =================
   // Paste your Google Apps Script Web App URL inside the quotes below:
-  const APPS_SCRIPT_URL = "YOUR_APPS_SCRIPT_WEB_APP_URL";
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZ4yZUr5XC6sdc7QGuZncgu9uu95AaooPR9mtHYHjdTEqgxdAjT7ZnSWF6arRXrDbQug/exec";
   // =================================================
 
   let userPin = sessionStorage.getItem("budget_pin") || "";
@@ -262,7 +262,7 @@ pinStatus.style.color = "#f87171";
 pinStatus.textContent = "Please enter your password/PIN.";
 return;
 }
-if (!APPS_SCRIPT_URL.startsWith("google.com")) {
+if (!APPS_SCRIPT_URL.startsWith("https://script.google.com/")) {
 pinStatus.style.color = "#f87171";
 pinStatus.textContent = "⚠️ Invalid Apps Script URL in code.";
 return;
@@ -351,7 +351,7 @@ const today = new Date().toISOString().split("T")[0];
 const prompt = Extract budgeting details from: "${spokenText}". Today's date is ${today}. Return ONLY valid JSON with exact keys: - "date": YYYY-MM-DD format - "type": strictly "Expense" or "Income" - "category": short title-case word (e.g. Food, Transport, Shopping, Bills, Health, Salary) - "amount": numeric value only;
 try {
 const response = await fetch(
-https://googleapis.com{apiKey},
+`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${apiKey}`,
 {
 method: "POST",
 headers: { "Content-Type": "application/json" },
