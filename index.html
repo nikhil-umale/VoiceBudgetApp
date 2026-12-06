@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Budget Pro</title>
+  <script src="https://jsdelivr.net"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; padding: 16px; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; align-items: center; }
+    .container { width: 100%; max-width: 520px; }
+    h1 { text-align: center; font-size: 1.4rem; margin: 0 0 16px 0; }
+    
+    /* Lock Screen */
+    #lockScreen {
+      position: fixed; inset: 0; background: #0f172a; z-index: 1000;
+      display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 24px;
+    }
+    .pin-box { background: #1e293b; padding: 28px; border-radius: 20px; width: 100%; max-width: 340px; text-align: center; border: 1px solid #334155; }
+    .pin-input {
+      width: 100%; padding: 14px; font-size: 1.5rem; text-align: center; letter-spacing: 6px;
+      border-radius: 12px; border: 1px solid #475569; background: #0f172a; color: white; margin: 16px 0;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 12px 16px; border: none; border-radius: 12px; font-weight: 600; cursor: pointer; font-size: 0.95rem; transition: 0.2s;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary { background: #3b82f6; color: white; width: 100%; }
+    .btn-secondary { background: #334155; color: #f8fafc; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; border-radius: 8px; }
+
+    .action-row { display: flex; gap: 10px; margin-bottom: 14px; }
+    .mic-btn {
+      flex: 2; padding: 16px; font-size: 1.1rem; font-weight: bold; border: none; border-radius: 14px;
+      background: #3b82f6; color: white; cursor: pointer; box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+    }
+    .mic-btn.listening { background: #ef4444; animation: pulse 1.2s infinite; }
+    .add-btn { flex: 1; background: #10b981; color: white; border: none; border-radius: 14px; font-weight: bold; font-size: 0.95rem; cursor: pointer; }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+
+    .status-box {
+      background: #1e293b; padding: 12px; border-radius: 12px; margin-bottom: 16px;
+      font-size: 0.9rem; color: #cbd5e1; border: 1px solid #334155; text-align: center;
+    }
+
+    /* Summary Cards */
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 16px; }
+    .stat-card { background: #1e293b; padding: 12px; border-radius: 14px; border: 1px solid #334155; text-align: center; }
+    .stat-label { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; }
+    .stat-val { font-size: 1.05rem; font-weight: bold; margin-top: 4px; }
+    .text-green { color: #4ade80; }
+    .text-red { color: #f87171; }
+
+    /* Filters */
+    .filter-card { background: #1e293b; padding: 14px; border-radius: 14px; margin-bottom: 16px; border: 1px solid #334155; }
+    .filter-row { display: flex; gap: 8px; flex-wrap: wrap; }
+    .filter-group { flex: 1; min-width: 120px; }
+    .filter-group label { display: block; font-size: 0.75rem; color: #94a3b8; margin-bottom: 4px; }
+    .filter-group input {
+      width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white; font-size: 0.9rem;
+    }
+
+    /* Charts & Cards */
+    .card { background: #1e293b; padding: 16px; border-radius: 16px; margin-bottom: 16px; border: 1px solid #334155; }
+    .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .card h2 { font-size: 1.05rem; margin: 0; color: #e2e8f0; }
+
+    /* Entries List */
+    ul.entry-list { list-style: none; padding: 0; margin: 0; max-height: 360px; overflow-y: auto; }
+    ul.entry-list li {
+      display: flex; justify-content: space-between; align-items: center; padding: 12px 0;
+      border-bottom: 1px solid #334155; font-size: 0.9rem; gap: 8px;
+    }
+    ul.entry-list li:last-child { border-bottom: none; }
+    .entry-info { flex: 1; }
+    .entry-actions { display: flex; gap: 6px; align-items: center; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 900;
+      display: none; justify-content: center; align-items: center; padding: 16px;
+    }
+    .modal { background: #1e293b; padding: 20px; border-radius: 16px; width: 100%; max-width: 400px; border: 1px solid #475569; }
+    .modal h3 { margin-top: 0; }
+    .form-field { margin-bottom: 12px; }
+    .form-field label { display: block; font-size: 0.85rem; color: #94a3b8; margin-bottom: 4px; }
+    .form-field input, .form-field select {
+      width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: white;
+    }
+    .modal-footer { display: flex; gap: 10px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+
+<!-- PIN LOCK SCREEN -->
+<div id="lockScreen">
+  <div class="pin-box">
+    <h2>🔒 Budget Locked</h2>
+    <p style="color:#94a3b8; font-size:0.9rem;">Enter your PIN to access your tracker</p>
+    <input type="password" id="pinInput" class="pin-input" maxlength="12" placeholder="••••" />
+    <button id="unlockBtn" class="btn btn-primary">Unlock</button>
+    <p id="pinStatus" style="color:#94a3b8; font-size:0.85rem; margin-top:12px; min-height:20px;"></p>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div class="container" id="appContainer" style="display:none;">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <h1 style="margin:0;">Voice Budget Pro</h1>
+    <button id="lockBtn" class="btn btn-secondary btn-sm">🔒 Lock</button>
+  </div>
+
+  <div class="action-row">
+    <button id="micBtn" class="mic-btn">🎤 Tap to Speak</button>
+    <button id="manualAddBtn" class="add-btn">+ Manual</button>
+  </div>
+  <div id="statusBox" class="status-box">Say e.g. "Spent 250 on groceries yesterday"</div>
+
+  <!-- FILTERS -->
+  <div class="filter-card">
+    <div class="filter-row">
+      <div class="filter-group">
+        <label>Filter by Month</label>
+        <input type="month" id="monthFilter" />
+      </div>
+      <div class="filter-group">
+        <label>Filter by Specific Day</label>
+        <input type="date" id="dayFilter" />
+      </div>
+      <div style="display:flex; align-items:flex-end;">
+        <button id="clearFilterBtn" class="btn btn-secondary btn-sm" style="height:36px;">All Time</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="summary-grid">
+    <div class="stat-card">
+      <div class="stat-label">Income</div>
+      <div id="totalIncome" class="stat-val text-green">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Expense</div>
+      <div id="totalExpense" class="stat-val text-red">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Balance</div>
+      <div id="netBalance" class="stat-val">0</div>
+    </div>
+  </div>
+
+  <!-- DOUGHNUT CHART -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Category Breakdown</h2>
+    </div>
+    <canvas id="categoryChart"></canvas>
+  </div>
+
+  <!-- BAR CHART -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Daily Spending Trend</h2>
+    </div>
+    <canvas id="dailyBarChart"></canvas>
+  </div>
+
+  <!-- TRANSACTIONS LIST -->
+  <div class="card">
+    <div class="card-header">
+      <h2>Transactions (<span id="entryCount">0</span>)</h2>
+    </div>
+    <ul id="entryList" class="entry-list">
+      <li>Loading entries...</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ADD / EDIT MODAL -->
+<div id="entryModal" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Add Entry</h3>
+    <input type="hidden" id="editRowNumber" />
+    <div class="form-field">
+      <label>Date</label>
+      <input type="date" id="formDate" required />
+    </div>
+    <div class="form-field">
+      <label>Type</label>
+      <select id="formType">
+        <option value="Expense">Expense</option>
+        <option value="Income">Income</option>
+      </select>
+    </div>
+    <div class="form-field">
+      <label>Category</label>
+      <input type="text" id="formCategory" placeholder="e.g. Food, Transport, Salary" required />
+    </div>
+    <div class="form-field">
+      <label>Amount</label>
+      <input type="number" id="formAmount" step="any" placeholder="0" required />
+    </div>
+    <div class="modal-footer">
+      <button id="cancelModalBtn" class="btn btn-secondary" style="flex:1;">Cancel</button>
+      <button id="saveModalBtn" class="btn btn-primary" style="flex:1;">Save</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ================= CONFIGURATION =================
+  const GEMINI_API_KEY = localStorage.getItem("gemini_key") || prompt("Enter your Gemini API Key once:"); 
+  localStorage.setItem("gemini_key", GEMINI_API_KEY);
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZ4yZUr5XC6sdc7QGuZncgu9uu95AaooPR9mtHYHjdTEqgxdAjT7ZnSWF6arRXrDbQug/exec";
+  // =================================================
+
+  let userPin = sessionStorage.getItem("budget_pin") || "";
+  let allRows = [];
+  let categoryChartInstance = null;
+  let dailyBarChartInstance = null;
+
+  // DOM Elements
+  const lockScreen = document.getElementById("lockScreen");
+  const appContainer = document.getElementById("appContainer");
+  const pinInput = document.getElementById("pinInput");
+  const unlockBtn = document.getElementById("unlockBtn");
+  const pinStatus = document.getElementById("pinStatus");
+  const statusBox = document.getElementById("statusBox");
+  const monthFilter = document.getElementById("monthFilter");
+  const dayFilter = document.getElementById("dayFilter");
+
+  // Default filter to current month
+  const now = new Date();
+  monthFilter.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+
+  // Lock/Unlock Logic
+  async function attemptUnlock(pin) {
+    if (!pin) {
+pinStatus.style.color = "#f87171";
+pinStatus.textContent = "Please enter your password/PIN.";
+return;
+}
+unlockBtn.disabled = true;
+unlockBtn.textContent = "Checking...";
+pinStatus.style.color = "#94a3b8";
+pinStatus.textContent = "Verifying with Google Sheets...";
+try {
+const res = await fetch(${APPS_SCRIPT_URL}?pin=${encodeURIComponent(pin)});
+const data = await res.json();
+if (data.status === "success") {
+userPin = pin;
+sessionStorage.setItem("budget_pin", pin);
+lockScreen.style.display = "none";
+appContainer.style.display = "block";
+allRows = data.rows || [];
+applyFiltersAndRender();
+statusBox.textContent = "Ready to record...";
+} else {
+pinStatus.style.color = "#f87171";
+pinStatus.textContent = "❌ Incorrect password/PIN. Try again.";
+sessionStorage.removeItem("budget_pin");
+}
+} catch (err) {
+pinStatus.style.color = "#f87171";
+pinStatus.textContent = "⚠️ Connection error. Check your Apps Script URL and internet.";
+console.error(err);
+} finally {
+unlockBtn.disabled = false;
+unlockBtn.textContent = "Unlock";
+}
+}
+unlockBtn.addEventListener("click", () => attemptUnlock(pinInput.value.trim()));
+pinInput.addEventListener("keypress", (e) => { if (e.key === "Enter") attemptUnlock(pinInput.value.trim()); });
+document.getElementById("lockBtn").addEventListener("click", () => {
+sessionStorage.removeItem("budget_pin");
+userPin = "";
+pinInput.value = "";
+pinStatus.textContent = "";
+appContainer.style.display = "none";
+lockScreen.style.display = "flex";
+});
+if (userPin) attemptUnlock(userPin);
+// Voice Recognition Setup
+const micBtn = document.getElementById("micBtn");
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SpeechRecognition) {
+const recognition = new SpeechRecognition();
+recognition.lang = "en-IN";
+recognition.interimResults = false;
+micBtn.addEventListener("click", () => {
+try {
+recognition.start();
+micBtn.classList.add("listening");
+micBtn.textContent = "Listening...";
+statusBox.textContent = "Speak your expense or income now...";
+} catch (e) {
+statusBox.textContent = "Microphone already active.";
+}
+});
+recognition.onresult = async (event) => {
+const transcript = event.results[0][0].transcript;
+micBtn.classList.remove("listening");
+micBtn.textContent = "🎤 Tap to Speak";
+statusBox.textContent = Heard: "${transcript}" — Parsing with AI...;
+await processWithGemini(transcript);
+};
+recognition.onerror = (event) => {
+micBtn.classList.remove("listening");
+micBtn.textContent = "🎤 Tap to Speak";
+statusBox.textContent = Voice error: ${event.error};
+};
+} else {
+micBtn.disabled = true;
+micBtn.textContent = "Mic Unsupported";
+}
+async function processWithGemini(spokenText) {
+const today = new Date().toISOString().split("T")[0];
+const prompt = Extract budgeting details from: "${spokenText}". Today's date is ${today}. Return ONLY valid JSON with exact keys: - "date": YYYY-MM-DD format - "type": strictly "Expense" or "Income" - "category": short title-case word (e.g. Food, Transport, Shopping, Bills, Health, Salary) - "amount": numeric value only;
+try {
+const response = await fetch(
+https://googleapis.com{GEMINI_API_KEY},
+{
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+contents: [{ parts: [{ text: prompt }] }],
+generationConfig: { responseMimeType: "application/json" }
+})
+}
+);
+const result = await response.json();
+const parsed = JSON.parse(result.candidates[0].content.parts[0].text);
+await sendBackendAction({ action: "add", ...parsed });
+} catch (err) {
+statusBox.textContent = "AI parsing failed. Check your Gemini API key.";
+console.error(err);
+}
+}
+// Backend CRUD Operations
+async function sendBackendAction(payload) {
+statusBox.textContent = "Syncing with Google Sheets...";
+payload.pin = userPin;
+try {
+const res = await fetch(APPS_SCRIPT_URL, {
+method: "POST",
+body: JSON.stringify(payload)
+});
+const result = await res.json();
+if (result.status === "success") {
+statusBox.textContent = ✅ ${result.message};
+await fetchAllData();
+} else {
+statusBox.textContent = ❌ Error: ${result.message};
+}
+} catch (err) {
+statusBox.textContent = "Sync failed. Check internet connection.";
+console.error(err);
+}
+}
+async function fetchAllData() {
+const res = await fetch(${APPS_SCRIPT_URL}?pin=${encodeURIComponent(userPin)});
+const data = await res.json();
+if (data.status === "success") {
+allRows = data.rows || [];
+applyFiltersAndRender();
+}
+}
+// Filtering Logic
+monthFilter.addEventListener("change", () => {
+dayFilter.value = "";
+applyFiltersAndRender();
+});
+dayFilter.addEventListener("change", () => {
+if (dayFilter.value) monthFilter.value = dayFilter.value.slice(0, 7);
+applyFiltersAndRender();
+});
+document.getElementById("clearFilterBtn").addEventListener("click", () => {
+monthFilter.value = "";
+dayFilter.value = "";
+applyFiltersAndRender();
+});
+
+  function applyFiltersAndRender() {
+    // Clean all dates first so filters and charts match accurately
+    let filtered = allRows.map(r => ({
+      ...r,
+      date: normalizeDate(r.date)
+    }));
+
+    if (dayFilter.value) {
+      filtered = filtered.filter(r => r.date === dayFilter.value);
+    } else if (monthFilter.value) {
+      filtered = filtered.filter(r => r.date.startsWith(monthFilter.value));
+    }
+
+    filtered.sort((a, b) => b.date.localeCompare(a.date));
+
+    renderSummary(filtered);
+    renderCharts(filtered);
+    renderList(filtered);
+  }
+
+
+function renderSummary(rows) {
+let income = 0, expense = 0;
+rows.forEach(r => {
+if (String(r.type).toLowerCase() === "income") income += r.amount;
+else expense += r.amount;
+});
+const balance = income - expense;
+document.getElementById("totalIncome").textContent = income.toLocaleString();
+document.getElementById("totalExpense").textContent = expense.toLocaleString();
+const balEl = document.getElementById("netBalance");
+balEl.textContent = balance.toLocaleString();
+balEl.className = "stat-val " + (balance >= 0 ? "text-green" : "text-red");
+}
+function renderCharts(rows) {
+const catTotals = {};
+const dailyTotals = {};
+rows.forEach(r => {
+if (String(r.type).toLowerCase() === "expense") {
+catTotals[r.category] = (catTotals[r.category] || 0) + r.amount;
+dailyTotals[r.date] = (dailyTotals[r.date] || 0) + r.amount;
+}
+});
+const ctxCat = document.getElementById("categoryChart").getContext("2d");
+if (categoryChartInstance) categoryChartInstance.destroy();
+categoryChartInstance = new Chart(ctxCat, {
+type: "doughnut",
+data: {
+labels: Object.keys(catTotals),
+datasets: [{
+data: Object.values(catTotals),
+backgroundColor: ["#3b82f6", "#ef4444", "#10b981", "#f59e0b", "#8b5cf6", "#ec4899", "#14b8a6"],
+borderWidth: 0
+}]
+},
+options: { plugins: { legend: { labels: { color: "#f8fafc" } } } }
+});
+const sortedDates = Object.keys(dailyTotals).sort();
+const ctxBar = document.getElementById("dailyBarChart").getContext("2d");
+if (dailyBarChartInstance) dailyBarChartInstance.destroy();
+dailyBarChartInstance = new Chart(ctxBar, {
+type: "bar",
+data: {
+labels: sortedDates.map(d => d.slice(5)),
+datasets: [{
+label: "Daily Expense",
+data: sortedDates.map(d => dailyTotals[d]),
+backgroundColor: "#3b82f6",
+borderRadius: 6
+}]
+},
+options: {
+scales: {
+x: { ticks: { color: "#94a3b8" }, grid: { display: false } },
+y: { ticks: { color: "#94a3b8" }, grid: { color: "#334155" }, beginAtZero: true }
+},
+plugins: { legend: { display: false } }
+}
+});
+}
+function renderList(rows) {
+const listEl = document.getElementById("entryList");
+document.getElementById("entryCount").textContent = rows.length;
+listEl.innerHTML = "";
+if (rows.length === 0) {
+listEl.innerHTML = "No transactions for this period.";
+return;
+}
+rows.forEach(item => {
+const li = document.createElement("li");
+const isInc = String(item.type).toLowerCase() === "income";
+li.innerHTML = <div class="entry-info"> <div><strong>${item.category}</strong></div> <div style="font-size:0.78rem; color:#94a3b8;">${item.date}</div> </div> <div class="${isInc ? 'text-green' : 'text-red'}" style="font-weight:bold;"> ${isInc ? "+" : "-"}${item.amount.toLocaleString()} </div> <div class="entry-actions"> <button class="btn btn-secondary btn-sm" onclick='openEditModal(${JSON.stringify(item)})'>✏️</button> <button class="btn btn-danger btn-sm" onclick="deleteEntry(${item.rowNumber})">🗑️</button> </div>;
+listEl.appendChild(li);
+});
+}
+// Modal & Edit/Delete Handlers
+const entryModal = document.getElementById("entryModal");
+document.getElementById("manualAddBtn").addEventListener("click", () => {
+document.getElementById("modalTitle").textContent = "Add Manual Entry";
+document.getElementById("editRowNumber").value = "";
+document.getElementById("formDate").value = new Date().toISOString().split("T")[0];
+document.getElementById("formType").value = "Expense";
+document.getElementById("formCategory").value = "";
+document.getElementById("formAmount").value = "";
+entryModal.style.display = "flex";
+});
+window.openEditModal = (item) => {
+document.getElementById("modalTitle").textContent = "Edit Entry";
+document.getElementById("editRowNumber").value = item.rowNumber;
+document.getElementById("formDate").value = item.date;
+document.getElementById("formType").value = item.type;
+document.getElementById("formCategory").value = item.category;
+document.getElementById("formAmount").value = item.amount;
+entryModal.style.display = "flex";
+};
+document.getElementById("cancelModalBtn").addEventListener("click", () => {
+entryModal.style.display = "none";
+});
+document.getElementById("saveModalBtn").addEventListener("click", async () => {
+const rowNumber = document.getElementById("editRowNumber").value;
+const payload = {
+action: rowNumber ? "edit" : "add",
+rowNumber: rowNumber ? Number(rowNumber) : null,
+date: document.getElementById("formDate").value,
+type: document.getElementById("formType").value,
+category: document.getElementById("formCategory").value.trim(),
+amount: Number(document.getElementById("formAmount").value)
+};
+if (!payload.date || !payload.category || !payload.amount) {
+alert("Please fill in all fields.");
+return;
+}
+entryModal.style.display = "none";
+await sendBackendAction(payload);
+});
+window.deleteEntry = async (rowNumber) => {
+if (confirm("Are you sure you want to delete this entry?")) {
+await sendBackendAction({ action: "delete", rowNumber: rowNumber });
+}
+};
