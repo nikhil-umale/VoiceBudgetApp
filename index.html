@@ -110,7 +110,10 @@
 <div class="container" id="appContainer" style="display:none;">
   <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
     <h1 style="margin:0;">Voice Budget Pro</h1>
-    <button id="lockBtn" class="btn btn-secondary btn-sm">🔒 Lock</button>
+    <div style="display:flex; gap:6px;">
+      <button id="resetKeyBtn" class="btn btn-secondary btn-sm">🔑 API Key</button>
+      <button id="lockBtn" class="btn btn-secondary btn-sm">🔒 Lock</button>
+    </div>
   </div>
 
   <div class="action-row">
@@ -212,9 +215,8 @@
 
 <script>
   // ================= CONFIGURATION =================
-  const GEMINI_API_KEY = localStorage.getItem("gemini_key") || prompt("Enter your Gemini API Key once:"); 
-  localStorage.setItem("gemini_key", GEMINI_API_KEY);
-  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwZ4yZUr5XC6sdc7QGuZncgu9uu95AaooPR9mtHYHjdTEqgxdAjT7ZnSWF6arRXrDbQug/exec";
+  // Paste your Google Apps Script Web App URL inside the quotes below:
+  const APPS_SCRIPT_URL = "YOUR_APPS_SCRIPT_WEB_APP_URL";
   // =================================================
 
   let userPin = sessionStorage.getItem("budget_pin") || "";
@@ -234,19 +236,41 @@
 
   // Default filter to current month
   const now = new Date();
-  monthFilter.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-
-  // Lock/Unlock Logic
-  async function attemptUnlock(pin) {
-    if (!pin) {
+monthFilter.value = ${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")};
+// Manage Gemini API Key locally on device (safe for GitHub Pages)
+function getGeminiKey() {
+let key = localStorage.getItem("gemini_api_key");
+if (!key) {
+key = prompt("Paste your Gemini API Key (saved locally on your device only):");
+if (key && key.trim()) {
+localStorage.setItem("gemini_api_key", key.trim());
+}
+}
+return localStorage.getItem("gemini_api_key");
+}
+document.getElementById("resetKeyBtn").addEventListener("click", () => {
+const newKey = prompt("Enter new Gemini API Key:", localStorage.getItem("gemini_api_key") || "");
+if (newKey && newKey.trim()) {
+localStorage.setItem("gemini_api_key", newKey.trim());
+statusBox.textContent = "✅ Gemini API key updated on this device.";
+}
+});
+// Lock/Unlock Logic
+async function attemptUnlock(pin) {
+if (!pin) {
 pinStatus.style.color = "#f87171";
 pinStatus.textContent = "Please enter your password/PIN.";
+return;
+}
+if (!APPS_SCRIPT_URL.startsWith("google.com")) {
+pinStatus.style.color = "#f87171";
+pinStatus.textContent = "⚠️ Invalid Apps Script URL in code.";
 return;
 }
 unlockBtn.disabled = true;
 unlockBtn.textContent = "Checking...";
 pinStatus.style.color = "#94a3b8";
-pinStatus.textContent = "Verifying with Google Sheets...";
+pinStatus.textContent = "Connecting to Google Sheets...";
 try {
 const res = await fetch(${APPS_SCRIPT_URL}?pin=${encodeURIComponent(pin)});
 const data = await res.json();
@@ -265,7 +289,7 @@ sessionStorage.removeItem("budget_pin");
 }
 } catch (err) {
 pinStatus.style.color = "#f87171";
-pinStatus.textContent = "⚠️ Connection error. Check your Apps Script URL and internet.";
+pinStatus.textContent = "⚠️ Connection timed out. Check your network or Apps Script deployment.";
 console.error(err);
 } finally {
 unlockBtn.disabled = false;
@@ -291,6 +315,10 @@ const recognition = new SpeechRecognition();
 recognition.lang = "en-IN";
 recognition.interimResults = false;
 micBtn.addEventListener("click", () => {
+if (!getGeminiKey()) {
+statusBox.textContent = "⚠️ Gemini API key is required for voice parsing.";
+return;
+}
 try {
 recognition.start();
 micBtn.classList.add("listening");
@@ -317,11 +345,13 @@ micBtn.disabled = true;
 micBtn.textContent = "Mic Unsupported";
 }
 async function processWithGemini(spokenText) {
+const apiKey = getGeminiKey();
+if (!apiKey) return;
 const today = new Date().toISOString().split("T")[0];
 const prompt = Extract budgeting details from: "${spokenText}". Today's date is ${today}. Return ONLY valid JSON with exact keys: - "date": YYYY-MM-DD format - "type": strictly "Expense" or "Income" - "category": short title-case word (e.g. Food, Transport, Shopping, Bills, Health, Salary) - "amount": numeric value only;
 try {
 const response = await fetch(
-https://googleapis.com{GEMINI_API_KEY},
+https://googleapis.com{apiKey},
 {
 method: "POST",
 headers: { "Content-Type": "application/json" },
@@ -335,7 +365,7 @@ const result = await response.json();
 const parsed = JSON.parse(result.candidates[0].content.parts[0].text);
 await sendBackendAction({ action: "add", ...parsed });
 } catch (err) {
-statusBox.textContent = "AI parsing failed. Check your Gemini API key.";
+statusBox.textContent = "AI parsing failed. Tap '🔑 API Key' to verify your key.";
 console.error(err);
 }
 }
@@ -368,6 +398,20 @@ allRows = data.rows || [];
 applyFiltersAndRender();
 }
 }
+// Date Normalizer (Fixes Month & Day Filter Bug)
+function normalizeDate(rawDate) {
+if (!rawDate) return "";
+const str = String(rawDate).trim();
+if (/^\d{4}-\d{2}-\d{2}/.test(str)) return str.slice(0, 10);
+const parsed = new Date(str);
+if (!isNaN(parsed.getTime())) {
+const y = parsed.getFullYear();
+const m = String(parsed.getMonth() + 1).padStart(2, "0");
+const d = String(parsed.getDate()).padStart(2, "0");
+return ${y}-${m}-${d};
+}
+return str;
+}
 // Filtering Logic
 monthFilter.addEventListener("change", () => {
 dayFilter.value = "";
@@ -382,28 +426,21 @@ monthFilter.value = "";
 dayFilter.value = "";
 applyFiltersAndRender();
 });
-
-  function applyFiltersAndRender() {
-    // Clean all dates first so filters and charts match accurately
-    let filtered = allRows.map(r => ({
-      ...r,
-      date: normalizeDate(r.date)
-    }));
-
-    if (dayFilter.value) {
-      filtered = filtered.filter(r => r.date === dayFilter.value);
-    } else if (monthFilter.value) {
-      filtered = filtered.filter(r => r.date.startsWith(monthFilter.value));
-    }
-
-    filtered.sort((a, b) => b.date.localeCompare(a.date));
-
-    renderSummary(filtered);
-    renderCharts(filtered);
-    renderList(filtered);
-  }
-
-
+function applyFiltersAndRender() {
+let filtered = allRows.map(r => ({
+...r,
+date: normalizeDate(r.date)
+}));
+if (dayFilter.value) {
+filtered = filtered.filter(r => r.date === dayFilter.value);
+} else if (monthFilter.value) {
+filtered = filtered.filter(r => r.date.startsWith(monthFilter.value));
+}
+filtered.sort((a, b) => b.date.localeCompare(a.date));
+renderSummary(filtered);
+renderCharts(filtered);
+renderList(filtered);
+}
 function renderSummary(rows) {
 let income = 0, expense = 0;
 rows.forEach(r => {
