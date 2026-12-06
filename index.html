@@ -659,13 +659,20 @@
     // Already plain YYYY-MM-DD
     if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
 
-    // DD/MM/YYYY, DD-MM-YYYY or DD.MM.YYYY (Indian format)
+    // "Sat Dec 05 2026 00:00:00 GM..." (JS date text, possibly truncated)
+    const months = { Jan:1, Feb:2, Mar:3, Apr:4, May:5, Jun:6, Jul:7, Aug:8, Sep:9, Oct:10, Nov:11, Dec:12 };
+    const txt = str.match(/^[A-Za-z]{3}\s+([A-Za-z]{3})\s+(\d{1,2})\s+(\d{4})/);
+    if (txt && months[txt[1]]) {
+        return `${txt[3]}-${String(months[txt[1]]).padStart(2, "0")}-${txt[2].padStart(2, "0")}`;
+    }
+
+    // DD/MM/YYYY, DD-MM-YYYY or DD.MM.YYYY
     const dmy = str.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
     if (dmy) {
         return `${dmy[3]}-${dmy[2].padStart(2, "0")}-${dmy[1].padStart(2, "0")}`;
     }
 
-    // ISO timestamp or any other parseable date: convert to LOCAL date
+    // ISO timestamp or anything else parseable, converted to the local date
     const parsed = new Date(str);
     if (!isNaN(parsed.getTime())) {
         const y = parsed.getFullYear();
